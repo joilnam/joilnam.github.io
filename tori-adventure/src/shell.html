@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>토리의 모험</title>
+<meta name="claude:search" content="겁 많은 강아지 토리가 침대에서 단풍 공원까지 한 걸음씩 나아가는 2D 픽셀 카툰 어드벤처 게임. 터치, 키보드, 게임패드로 걷고 달리며, 킁킁으로 냄새를 맡아 괴물처럼 보이던 빨래, 청소기, 초인종, 엘리베이터의 진짜 모습을 알아 간다. 떨림이 차오르면 베레모 쓴 밤송이를 부르는 찬스가 있고, 끝에는 냄새 일기와 이론 노트가 있다. Side-scrolling dog game about fear and curiosity.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+/* 토리의 줄무늬 옷이 조작판이 된다. 화면은 낮은 해상도로 그려 크게 키운 카툰.
+   --u 는 기기에 맞춘 단추 크기 배율(main.js 의 layout), data-in 은 지금 쓰는 입력(touch, key, pad),
+   data-lay 는 배치: tall 세로로 든 터치, wide 가로로 든 터치, bar 넓은 창의 키 안내 줄, pane 좁은 창의 키 안내 줄 */
+:root{color-scheme:light;--night:#1b1330;--plum:#2a1a55;--cream:#fff6ea;--pink:#f27aa4;--berry:#c01f4b;--sun:#ffd34d;--mint:#a6dab7;--lilac:#dcd2f4;--ink:#33201a;--u:1;--t:1;--hud:56px;
+  --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--gap:calc(14px*var(--u))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--cream);font:16px/1.6 Galmuri11,"Apple SD Gothic Neo",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;--stripe:repeating-linear-gradient(94deg,var(--pink) 0 calc(15px*var(--u)),var(--berry) calc(15px*var(--u)) calc(21px*var(--u)))}
+button{font:700 16px/1.2 Galmuri11,"Apple SD Gothic Neo",sans-serif;color:var(--ink);border:0;cursor:pointer;touch-action:none}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:grid;grid-template:"stage" minmax(0,1fr) "sub" auto "deck" auto/minmax(0,1fr)}
+#stage{grid-area:stage;position:relative;overflow:hidden;background:var(--night)}
+.nocur #stage{cursor:none}
+#cv{position:absolute;left:0;top:0;image-rendering:pixelated}
+#safe{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:var(--st) var(--sr) var(--sb) var(--sl)}
+#top{position:absolute;right:max(calc(10px*var(--t)),var(--sr));top:max(calc(10px*var(--t)),var(--st));display:flex;gap:calc(10px*var(--t));align-items:center}
+#known{font-size:calc(13px*var(--t));padding:3px 8px;background:#2a1a55cc;border-radius:9px}
+#tip{position:absolute;left:50%;top:calc(var(--hud) + 10px);transform:translateX(-50%);width:max-content;max-width:min(calc(340px*var(--t)),calc(100% - 36px));margin:0;padding:.6em 1em .75em;border-radius:15px;background:var(--cream);color:var(--ink);box-shadow:inset 0 -4px #e8cf9f,0 0 0 3px var(--plum);font-size:calc(15px*var(--t));line-height:1.5;text-align:center;word-break:keep-all;text-wrap:balance;pointer-events:none;animation:tip .28s ease-out}
+@keyframes tip{from{transform:translateX(-50%) translateY(-10px) scale(.94);opacity:0}}
+#bMenu{min-width:calc(44px*var(--t));height:calc(44px*var(--t));padding:0 calc(9px*var(--t)) 4px;border-radius:calc(13px*var(--t));background:var(--cream);box-shadow:inset 0 -4px #dccfdc;font-size:calc(16px*var(--t));display:flex;align-items:center;justify-content:center;gap:7px}
+#idle{position:absolute;inset:0;display:grid;place-items:center;background:#1b1330b8;text-align:center;font-size:calc(18px*var(--t));cursor:pointer}
+#sub{grid-area:sub;background:#140d24;height:calc(86px*var(--u));overflow:hidden;display:grid;place-items:center;padding:calc(8px*var(--u)) max(calc(18px*var(--u)),var(--sr)) calc(8px*var(--u)) max(calc(18px*var(--u)),var(--sl));text-align:center}
+#line{margin:0;font-size:calc(16px*var(--u));line-height:1.5;word-break:keep-all;text-wrap:balance}
+#line.t{color:var(--cream)}#line.h{color:#9fe0c0}#line.s{color:var(--sun)}
+/* 키보드 글쇠, 게임패드 단추 */
+kbd{display:inline-grid;place-items:center;min-width:1.75em;height:1.7em;padding:0 .4em .12em;border-radius:.42em;background:#fff;color:var(--ink);box-shadow:inset 0 -.2em #cbbcd0;font:700 .86em/1 Galmuri11,"Apple SD Gothic Neo",sans-serif;vertical-align:.02em}
+[data-in=pad] kbd{border-radius:1em;background:#33264f;color:#fff;box-shadow:inset 0 -.18em #1b1330,0 0 0 .1em #ffffff55}
+#line kbd,#tip kbd{margin:0 .18em}[data-in=touch] #app kbd{display:none}
+/* 단추 */
+#deck{grid-area:deck;display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:end;gap:10px;padding:calc(12px*var(--u)) max(var(--gap),var(--sr)) max(var(--gap),var(--sb)) max(var(--gap),var(--sl));background:var(--stripe)}
+#pad,#right{display:grid;grid-template-columns:auto auto;gap:calc(8px*var(--u)) calc(10px*var(--u))}#pad{touch-action:none}
+#deck button{height:calc(66px*var(--u));border-radius:calc(19px*var(--u));font-size:calc(17px*var(--u));background:var(--c);box-shadow:inset 0 calc(-6px*var(--u)) var(--d),0 3px 0 #7a0f3366;transition:transform .06s,opacity .2s}
+#deck button.on{transform:translateY(3px);box-shadow:inset 0 -2px var(--d)}
+#deck #bL,#deck #bR{width:calc(66px*var(--u));--c:var(--lilac);--d:#b3a3dc;font-size:calc(22px*var(--u))}#bR b{display:none}
+#bSniff{width:calc(90px*var(--u));--c:var(--sun);--d:#dfa41e}
+#bAct{width:calc(88px*var(--u));--c:var(--mint);--d:#74b890;white-space:nowrap}
+/* --p 만큼 차오른 단추: 달리기는 남은 숨, 찬스는 켜질 때까지 또는 남은 시간 */
+#deck #bRun{grid-column:1/-1;width:100%;height:calc(56px*var(--u));--c:#ffb06f;--e:#ecd3c0;--d:#d9803c;background:linear-gradient(90deg,var(--c) calc(var(--p,100)*1%),var(--e) 0)}
+#deck #bRun.gasp{--c:#e2b594;--d:#b99a86;color:#6b4a3a}
+#deck #bSong{grid-column:1/-1;height:calc(56px*var(--u));width:100%;padding:0 calc(8px*var(--u)) calc(6px*var(--u)) calc(4px*var(--u));display:flex;align-items:center;gap:calc(6px*var(--u));text-align:left;--c:#eed9e1;--f:#f7b7cb;--d:#cfa6b6;color:#6e3b4b;background:linear-gradient(90deg,var(--f) calc(var(--p,0)*1%),var(--c) 0)}
+#songFace{width:calc(44px*var(--u));height:calc(40px*var(--u));flex:none;margin-top:calc(-4px*var(--u));image-rendering:pixelated}
+#songName,#songNum{font-size:calc(15px*var(--u));white-space:nowrap}#songTxt{display:block;margin-top:calc(3px*var(--u));font-size:calc(12px*var(--u));font-weight:400;white-space:nowrap}
+#deck #bSong[data-s=ready]{--f:#fff;--c:#fff;--d:#ffa726;color:var(--ink);box-shadow:inset 0 calc(-6px*var(--u)) var(--d),0 0 0 3px #ffd34d;animation:hop .42s infinite alternate}#bSong[data-s=ready] #songTxt{color:#b01540;font-weight:700}
+#deck #bSong[data-s=on]{--f:#ffd34d;--c:#fff1c4;--d:#dfa41e;color:var(--ink)}
+#deck #bSong[data-s=out]{--c:#c9b9c1;--d:#a894a0;color:#594650}#bSong[data-s=out] #songFace{filter:grayscale(1);opacity:.7}
+/* 지금 누르면 좋은 단추 */
+#deck button{position:relative}
+#deck button.rec::before{content:"";position:absolute;inset:calc(-4px*var(--u));border-radius:inherit;border:calc(3px*var(--u)) solid var(--sun);pointer-events:none;animation:glow .7s infinite alternate ease-in-out}
+#deck button.rec::after{content:"";position:absolute;left:50%;top:calc(-17px*var(--u));width:calc(22px*var(--u));height:calc(14px*var(--u));margin-left:calc(-11px*var(--u));background:var(--sun);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 0 0 #33201a);pointer-events:none;animation:bob .42s infinite alternate ease-in-out}
+#deck button.rec.on::before{animation:none;border-color:#fff}#deck button.rec.on::after{display:none}
+@keyframes glow{to{border-color:#fff;inset:calc(-7px*var(--u))}}@keyframes bob{to{transform:translateY(calc(-5px*var(--u)))}}
+#deck .off{visibility:hidden}#deck .dim{--c:#c9dccf;--d:#a3bfae;color:#5d7567}
+#deck #bAct.eat{--c:#fff;--d:#ffa726;box-shadow:inset 0 calc(-6px*var(--u)) var(--d),0 0 0 3px #ffd34d;animation:hop .42s infinite alternate}
+@keyframes hop{to{transform:translateY(-4px) scale(1.03)}}
+/* 가로로 든 터치 기기: 단추와 대사가 바닥 위에 겹친다. 토리가 선 자리는 그만큼 올라간다 */
+[data-lay=wide] #app{grid-template:minmax(0,1fr) auto/auto minmax(0,1fr) auto}
+[data-lay=wide] #stage{grid-area:1/1/3/4}
+[data-lay=wide] #deck{display:contents}
+[data-lay=wide] #pad,[data-lay=wide] #right{z-index:1;align-self:end;margin-bottom:max(var(--gap),var(--sb))}
+[data-lay=wide] #pad{grid-area:2/1;margin-left:max(var(--gap),var(--sl))}
+[data-lay=wide] #right{grid-area:2/3;margin-right:max(var(--gap),var(--sr))}
+[data-lay=wide] #deck button{opacity:.94;height:calc(62px*var(--u));box-shadow:inset 0 calc(-6px*var(--u)) var(--d),0 3px 0 #1b133055}
+[data-lay=wide] #deck #bRun,[data-lay=wide] #deck #bSong{height:calc(50px*var(--u))}
+[data-lay=wide] #sub{grid-area:2/2;z-index:1;align-self:end;justify-self:center;height:auto;margin:0 calc(12px*var(--u)) max(var(--gap),var(--sb));padding:calc(8px*var(--u)) calc(18px*var(--u)) calc(10px*var(--u));border-radius:calc(16px*var(--u));background:#140d24e6}
+[data-lay=wide] #sub.none{visibility:hidden}
+/* 키보드와 게임패드: 단추 대신 글쇠 안내. 마우스로 눌러도 된다 */
+body:not([data-in=touch]) #deck button{height:calc(48px*var(--u));width:auto!important;flex:none;padding:0 calc(13px*var(--u)) calc(5px*var(--u)) calc(9px*var(--u));display:flex;align-items:center;gap:calc(8px*var(--u));font-size:calc(16px*var(--u));border-radius:calc(15px*var(--u));box-shadow:inset 0 calc(-5px*var(--u)) var(--d),0 2px 0 #7a0f3366;white-space:nowrap}
+body:not([data-in=touch]) #deck button.on{box-shadow:inset 0 -2px var(--d)}
+body:not([data-in=touch]) :is(#pad,#right){display:flex;gap:calc(8px*var(--u))}
+body:not([data-in=touch]) #bRun{order:3}body:not([data-in=touch]) #bL{padding-right:calc(9px*var(--u))!important}
+body:not([data-in=touch]) :is(#bL,#bR) i{display:none}body:not([data-in=touch]) #bR b{display:inline;font-size:calc(16px*var(--u))}
+body:not([data-in=touch]) #deck #bSong{height:calc(52px*var(--u));padding-left:calc(4px*var(--u))}body:not([data-in=touch]) #bSong kbd{margin-left:calc(4px*var(--u))}
+body:not([data-in=touch]) #songTxt{min-width:10.6em}
+[data-lay=bar] #app{grid-template:minmax(0,1fr) auto/auto minmax(0,1fr) auto}
+[data-lay=bar] #stage{grid-area:1/1/2/4}
+[data-lay=bar] #app::after{content:"";grid-area:2/1/3/4;background:var(--stripe)}
+[data-lay=bar] #deck{display:contents}
+[data-lay=bar] :is(#pad,#sub,#right){z-index:1;align-self:center}
+[data-lay=bar] #pad{grid-area:2/1;margin-left:max(var(--gap),var(--sl))}
+[data-lay=bar] #right{grid-area:2/3;margin-right:max(var(--gap),var(--sr))}
+[data-lay=bar] #sub{grid-area:2/2;height:calc(70px*var(--u));margin:calc(12px*var(--u)) calc(14px*var(--u)) max(calc(12px*var(--u)),var(--sb));border-radius:calc(16px*var(--u));padding:calc(6px*var(--u)) calc(18px*var(--u))}
+[data-lay=bar] #line,[data-lay=pane] #line{font-size:calc(18px*var(--u))}
+[data-lay=pane] #sub{height:calc(76px*var(--u))}
+[data-lay=pane] #deck{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8px*var(--u))}
+.slim #deck button>:is(b,span:not(.song)){display:none!important}.slim #songFace,.slim #songTxt{display:none!important}
+/* 첫 화면 */
+#title{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:end;padding:0 max(calc(16px*var(--tt)),var(--sr)) max(calc(14px*var(--tt)),var(--sb)) max(calc(16px*var(--tt)),var(--sl))}
+body.home #app :is(#sub,#deck,#top,#tip){display:none}body.home #app::after{display:none}
+#title>div{pointer-events:auto;display:flex;flex-wrap:wrap;gap:calc(10px*var(--tt))}
+#title .big{font-size:calc(16px*var(--tt));min-height:calc(52px*var(--tt));padding:calc(10px*var(--tt)) calc(20px*var(--tt)) calc(14px*var(--tt))}#title kbd{margin-left:.5em}
+.big{min-height:52px;padding:10px 20px 14px;border-radius:17px;background:var(--sun);box-shadow:inset 0 -5px #dfa41e}
+.big.b{background:var(--cream);box-shadow:inset 0 -5px #dccfdc}
+/* 판 */
+#panel{position:fixed;inset:0;z-index:5;background:#ffe9c4;color:var(--ink);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:max(20px,var(--st)) max(18px,var(--sr)) max(28px,var(--sb)) max(18px,var(--sl));zoom:var(--z,1)}
+#panel section{max-width:760px;margin:auto}#panel :focus-visible{outline-color:var(--berry)}
+h2{font-size:28px;line-height:1.2;margin:10px 0 16px;outline:0}h3{font-size:16px;margin:8px 0 2px}#panel p{margin:0 0 10px;word-break:keep-all}
+.row{display:block;width:100%;min-height:54px;margin:0 0 10px;padding:12px 18px 16px;text-align:left;border-radius:17px;background:var(--cream);box-shadow:inset 0 -5px #e8cf9f}.row:disabled{opacity:.42}
+@media (min-width:700px){.rows{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;margin:0 0 20px}.grid canvas{width:100%;display:block;border-radius:14px;image-rendering:pixelated}.grid p{font-size:14px;line-height:1.55}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px;margin:0 0 20px}.day{display:flex;flex-direction:column;padding:0 0 14px;text-align:left;border-radius:17px;overflow:hidden;background:var(--cream);box-shadow:inset 0 -5px #e8cf9f}.day canvas{width:100%;display:block;image-rendering:pixelated}.day b,.day span{padding:0 12px}.day b{margin-top:8px}.day .stars{color:#c9871a;letter-spacing:.08em}.day:disabled{opacity:.8}.day:disabled span{font-size:13px;line-height:1.4}
+.wears{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.wears .day{font-size:14px}.wears .day[aria-pressed=true]{box-shadow:inset 0 -5px #dfa41e,0 0 0 3px var(--ink);background:var(--sun)}.bk{font-size:20px;margin:18px 0 10px}#bookList .grid{grid-template-columns:repeat(2,1fr)}@media (min-width:560px){#bookList .grid{grid-template-columns:repeat(3,1fr)}}
+body.walk .st,body:not(.walk) .wk{display:none}
+.note{display:grid;gap:18px;margin:0 0 18px}.note h3{font-size:18px;margin:0 0 4px}.note a{color:#8f1238}
+.note div{padding-bottom:16px;border-bottom:2px dashed #dfb877}
+.lv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 6px}.lv button{min-height:50px;padding:8px 4px 12px;border-radius:15px;background:#f4dcae;box-shadow:inset 0 -4px #dcb878;color:#6b4a2a}.lv button[aria-pressed=true]{background:var(--sun);box-shadow:inset 0 -4px #d99a12,0 0 0 3px var(--ink);color:var(--ink)}
+.share{margin:12px 0;--claude-color:#33201a;--claude-background:#fff6ea;--claude-radius:14px;--claude-height:46px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
+.help{display:flex;flex-wrap:wrap;gap:8px 18px;margin:4px 0 10px;padding:0;list-style:none}.help kbd{margin-right:.35em}
+</style>
+</head>
+<body class="home">
+<div id="safe"></div>
+<div id="app">
+  <main id="stage">
+    <canvas id="cv" role="img" aria-label="토리의 모험 게임 화면"></canvas>
+    <div id="top"><span id="known"></span><button id="bMenu" aria-label="메뉴">≡<kbd data-k="menu"></kbd></button></div>
+    <p id="tip" role="status" hidden></p>
+    <div id="title"><div><button id="bGo" class="big"><span id="goTxt">시작하기</span><kbd id="goKey" data-k="ok"></kbd></button><button id="bPick" class="big b" hidden>장면 고르기</button><button id="bWalk" class="big b"><span>산책 가기</span></button><button id="bNote" class="big b">이론 노트</button></div></div>
+    <div id="idle" hidden><p>잠깐 멈췄어요<br>화면을 누르면 이어져요</p></div>
+  </main>
+  <div id="sub" aria-live="polite" class="none"><p id="line"></p></div>
+  <div id="deck">
+    <div id="pad"><button id="bRun"><kbd data-k="run"></kbd><span id="runTxt">달리기</span></button><button id="bL" aria-label="왼쪽으로"><i>◀</i><kbd data-k="L"></kbd></button><button id="bR" aria-label="오른쪽으로"><i>▶</i><kbd data-k="R"></kbd><b>걷기</b></button></div>
+    <div id="right">
+      <button id="bSong" class="off" data-s="wait"><canvas id="songFace" width="44" height="40" aria-hidden="true"></canvas><span class="song"><span id="songName">밤송이 찬스</span> <span id="songNum"></span><span id="songTxt"></span></span><kbd data-k="song"></kbd></button>
+      <button id="bAct"><kbd data-k="act"></kbd><span id="actTxt">기대기</span></button><button id="bSniff"><kbd data-k="sniff"></kbd><span>킁킁</span></button>
+    </div>
+  </div>
+</div>
+<div id="panel" class="panel" hidden>
+  <section id="p-menu" hidden><h2 tabindex="-1">잠깐 쉬는 중</h2>
+    <button class="row" data-go="close">계속하기</button><div class="rows"><button class="row st" data-go="again">이 장면 처음부터</button><button class="row st" data-go="pick">장면 고르기</button><button class="row st" data-go="diary">냄새 일기</button><button class="row wk" data-go="walk">다른 날 산책하기</button><button class="row wk" data-go="book">냄새 수첩</button><button class="row wk" data-go="again">산책 처음부터</button><button class="row" data-go="note">이론 노트</button><button class="row" data-mute>소리 끄기</button><button class="row" id="bRec">단추 추천 끄기</button><button class="row" id="bFull" hidden>전체 화면으로</button><button class="row" data-go="home">첫 화면으로</button></div>
+    <div class="st"><h3>난이도</h3><div class="lv" role="group" aria-label="난이도"><button data-lv="mild">순한맛</button><button data-lv="mid">보통맛</button><button data-lv="hot">매운맛</button></div><p class="lvSay"></p></div>
+    <h3>조작법</h3><ul id="help" class="help"></ul>
+    <div class="share"><claude-share></claude-share></div></section>
+  <section id="p-pick" hidden><h2 tabindex="-1">장면 고르기</h2><p>고른 장면은 처음처럼 다시 시작해요. 일기는 그대로 남아요.</p><div id="pickList" class="rows"></div><h3>난이도</h3><div class="lv" role="group" aria-label="난이도"><button data-lv="mild">순한맛</button><button data-lv="mid">보통맛</button><button data-lv="hot">매운맛</button></div><p class="lvSay"></p><div class="acts"><button class="big b" data-go="close">닫기</button></div></section>
+  <section id="p-diary" hidden><h2 tabindex="-1">토리의 냄새 일기</h2><div id="diaryGrid" class="grid"></div><h3>길에서 주운 냄새</h3><p id="smells"></p><div class="acts"><button class="big" data-go="close">닫기</button></div></section>
+  <section id="p-note" data-read hidden><h2 tabindex="-1">사람이 읽은 책에서</h2>
+    <p>토리가 하는 일은 겁 많은 개를 돕는 방법에서 왔어요. 게임이라 단순하게 줄였으니, 실제로 겁이 심한 아이는 수의사나 행동 전문가와 함께해 주세요.</p>
+    <div class="note">
+      <div><h3>보랏빛 그늘은 문턱이에요</h3><p>무서운 것과의 거리에는 겁이 터지기 직전의 선이 있어요. 배움은 그 선 밖에서 일어나요. 그래서 토리도 그늘 밖에서 먼저 킁킁합니다. <a href="https://vcahospitals.com/elk-grove/know-your-pet/overcoming-fears-with-desensitization-and-counterconditioning" target="_blank" rel="noopener">VCA 동물병원: 둔감화와 역조건화</a></p></div>
+      <div><h3>소리가 먼저, 닭고기는 나중</h3><p>패트리샤 맥코넬은 천둥이 울린 다음에 간식을 줘서 소리가 좋은 일의 신호가 되게 했어요. 작은 소리에서 시작해 조금씩 키우고, 너무 커지면 멈춥니다. 초인종과 오토바이 장면이 이 순서예요. <a href="https://www.patriciamcconnell.com/theotherendoftheleash/?p=17839" target="_blank" rel="noopener">맥코넬: 천둥 간식</a></p></div>
+      <div><h3>달래 줘도 겁은 커지지 않아요</h3><p>겁은 감정이라 상으로 강해지지 않는다는 게 맥코넬의 설명이에요. 그가 소개한 연구에서 쓰다듬기가 스트레스 호르몬을 낮추지는 못했지만, 겁을 키운 것도 아니었어요. 기대기 버튼을 마음껏 눌러도 되는 이유예요. <a href="https://www.patriciamcconnell.com/theotherendoftheleash/?p=298" target="_blank" rel="noopener">맥코넬: 두려움은 강화되지 않는다</a></p></div>
+      <div><h3>밤송이 찬스에는 근거가 있어요</h3><p>천둥을 무서워하는 개를 살핀 2005년 연구(드레셜과 그레인저)에서 스트레스 호르몬을 가장 크게 낮춘 건 함께 있는 다른 개였어요. <a href="https://ptfordogs.blogspot.com/2010/01/both-ends-of-leash-fear-reduction.html" target="_blank" rel="noopener">맥코넬: 겁을 줄이는 손길과 간식</a></p></div>
+      <div><h3>산책은 냄새 맡기예요</h3><p>맥코넬은 개에게 산책이란 재미있는 냄새에서 다음 냄새로 옮겨 가는 일이고, 코를 쓸 자유가 꼭 필요하다고 말해요. 킁킁이 이 게임의 중심인 까닭입니다. <a href="https://www.patriciamcconnell.com/theotherendoftheleash/?p=17690" target="_blank" rel="noopener">맥코넬: 개를 데리고 냄새 맡으러 가기</a></p></div>
+      <div><h3>냄새 찾기 놀이는 마음을 밝게 해요</h3><p>뒤랑통과 호로비츠의 2019년 연구에서, 두 주 동안 냄새 찾기 놀이를 한 개들은 나란히 걷기 훈련을 한 개들보다 애매한 상황을 더 낙관적으로 받아들였어요. 이야기가 끝난 뒤의 산책이 냄새 모으기인 까닭입니다. <a href="https://caninewelfare.centers.purdue.edu/resource/let-me-sniff-nosework-induces-positive-judgment-bias-in-pet-dogs" target="_blank" rel="noopener">퍼듀대 개 복지 센터: Let me sniff!</a></p></div>
+      <div><h3>뒤로 가도 되고, 토리가 정해요</h3><p>훈련사 수잔 클로디어는 개가 스스로 내딛는 한 걸음이 자기 힘을 알게 한다고 봐요. 간식으로 꾀어 선을 넘게 하지 않고, 물러날 길을 늘 열어 둡니다. 사람이 고리를 들고 기다리기만 하는 장면이 여기서 나왔어요. <a href="https://suzanneclothier.com/what-fearful-dogs-need-safety-choice/" target="_blank" rel="noopener">클로디어: 겁먹은 개가 바라는 것</a></p></div>
+      <div><h3>놀람은 쌓여요</h3><p>쉴 틈 없이 놀라면 작은 일에도 터집니다. 놀란 뒤 떨림 막대에 줄무늬가 남고 그 아래로는 잘 안 내려가는 건 그래서예요. 사람 곁에서 쉬면 줄무늬가 지워져요. <a href="https://www.akc.org/expert-advice/training/how-to-avoid-trigger-stacking-in-dogs/" target="_blank" rel="noopener">AKC: 트리거 스태킹</a></p></div>
+      <div><h3>사람의 숨도 옮아요</h3><p>맥코넬이 꼽은, 겁을 키우는 한 가지는 사람이 같이 겁먹는 거예요. 엘리베이터에서 사람이 천천히 숨을 쉬는 이유입니다. <a href="https://ptfordogs.blogspot.com/2010/01/both-ends-of-leash-fear-reduction.html" target="_blank" rel="noopener">같은 글</a></p></div>
+    </div><div class="acts"><button class="big" data-go="close">닫기</button></div></section>
+  <section id="p-end" hidden><h2 tabindex="-1">무서워… 그치만 궁금해!</h2><p>토리가 알게 된 것들이에요.</p><div id="endGrid" class="grid"></div><p id="stats"></p><p>이제 언제든 산책을 나갈 수 있어요. 날씨마다 다른 냄새가 기다려요.</p><div class="acts"><button class="big" data-go="walk">산책 가기</button><button class="big b" data-go="home">첫 화면으로</button><button class="big b" data-go="note">이론 노트</button></div></section>
+  <section id="p-walk" hidden><h2 tabindex="-1">어떤 날에 나갈까?</h2><p id="walkSay"></p><div id="dayList" class="days"></div><h3>토리 옷</h3><div id="wearList" class="days wears" role="group" aria-label="토리 옷"></div><div class="acts"><button class="big" data-go="book">냄새 수첩</button><button class="big b" data-go="close">닫기</button></div></section>
+  <section id="p-book" hidden><h2 tabindex="-1">냄새 수첩</h2><p id="bookSay"></p><div id="bookList"></div><div class="acts"><button class="big" data-go="close">닫기</button></div></section>
+  <section id="p-walkend" hidden><h2 tabindex="-1">다녀왔어!</h2><p id="weSay"></p><div id="weGrid" class="grid"></div><p id="weNext"></p><div class="acts"><button class="big" data-go="walk">또 나가기</button><button class="big b" data-go="book">냄새 수첩</button><button class="big b" data-go="home">첫 화면으로</button></div></section>
+</div>
+<script>
+{
+/*CODE*/
+}
+</script>
+</body>
+</html>
